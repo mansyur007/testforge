@@ -214,6 +214,42 @@ test(`TC-${TC}-32c Qase re-import updates existing cases instead of duplicating`
   expect(again[0].rev).toBe(after[0].rev);
 });
 
+// Qase exports often repeat a title inside one suite (copied cases, or sibling
+// suites with the same name). The earlier import created them in file order,
+// so a re-import pairs them up in order instead of skipping them as ambiguous.
+test(`TC-${TC}-32d Qase re-import pairs same-title cases in one suite in order`, async ({ page }) => {
+  await login(page);
+  const title = "Upsert twin Qase case";
+  const twins = (withIds: boolean) => ({
+    suites: [
+      { id: 1, title: "Twin suite", cases: [{ ...(withIds ? { id: 9201 } : {}), title, automation: "is-not-automated" }] },
+      { id: 2, title: "Twin suite", cases: [{ ...(withIds ? { id: 9202 } : {}), title, automation: "automated" }] },
+    ],
+    cases: [],
+  });
+  const find = async () => {
+    const res = await page.request.get(
+      `/api/v1/projects/${E2E.projectSlug}/cases?q=${encodeURIComponent(title)}`
+    );
+    return ((await res.json()).data as { seq: number; automationStatus: string; custom: Record<string, unknown> }[])
+      .sort((a, b) => a.seq - b.seq);
+  };
+
+  await importQaseJson(page, twins(false), false);
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText("2 test cases imported");
+
+  await importQaseJson(page, twins(true), true);
+  await expect(page.locator('[data-testid="import-upsert-summary-qase"]')).toContainText("0 new · 2 to update · 0 skipped");
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText("2 updated");
+
+  const after = await find();
+  expect(after).toHaveLength(2);
+  expect(after.map((c) => c.custom.qase_id)).toEqual(["9201", "9202"]); // file order <-> seq
+  expect(after[1].automationStatus).toBe("AUTOMATED");
+});
+
 test(`TC-${TC}-33 TestLink import: nested testsuite tree, importance mapping`, async ({
   page,
 }) => {

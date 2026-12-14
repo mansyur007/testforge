@@ -5,11 +5,17 @@ import type { ImportedCase } from "./types";
 // the commit share it. Each imported case resolves to:
 //   - an existing case id    → update it
 //   - null                   → create a new case
-//   - "ambiguous"            → skip (several existing cases fit, or another
-//                              case in the same file already claimed the match)
+//   - "ambiguous"            → skip (the existing cases that fit can't be told
+//                              apart)
 // Matching order: the source tool's own id (e.g. Qase ID custom field), then
 // suite path + title (case-insensitive title), which also catches cases
 // imported before the source id was stored.
+// Exports often hold several cases with the same title in the same suite
+// (copied cases, or sibling suites with the same name that collapse into one
+// path). An earlier import created them in file order, so when a file has N
+// cases sharing a suite + title and exactly N unclaimed existing cases share
+// it too, they are paired in order (file order <-> case seq). Any other count
+// is ambiguous.
 
 export type MatchTarget = string | null | "ambiguous";
 
@@ -23,7 +29,8 @@ export async function matchExistingCases(
   const [existing, suites, defs] = await Promise.all([
     db.testCase.findMany({
       where: { projectId, deletedAt: null },
-      select: { id: true, title: true, suiteId: true, customJson: true },
+      select: { id: true, title: true, suiteId: true, customJson: true, seq: true },
+      orderBy: { seq: "asc" },
     }),
     db.testSuite.findMany({
       where: { projectId },
@@ -69,11 +76,15 @@ export async function matchExistingCases(
   };
   const byExternal = new Map<string, string[]>();
   const byPathTitle = new Map<string, string[]>();
+  const hasExternal = new Set<string>();
   for (const c of existing) {
     if (idKey) {
       try {
         const v = (JSON.parse(c.customJson || "{}") as Record<string, unknown>)[idKey];
-        if (v != null && String(v).trim()) push(byExternal, String(v).trim(), c.id);
+        if (v != null && String(v).trim()) {
+          push(byExternal, String(v).trim(), c.id);
+          hasExternal.add(c.id);
+        }
       } catch {
         // unreadable customJson — fall back to title matching for this case
       }
@@ -81,17 +92,46 @@ export async function matchExistingCases(
     push(byPathTitle, `${pathOf(c.suiteId)}\u0000${norm(c.title)}`, c.id);
   }
 
+  const result: MatchTarget[] = cases.map(() => null);
   const claimed = new Set<string>();
-  return cases.map((c) => {
+
+  // Pass 1: the source tool's id. Unique by nature — two existing cases with
+  // the same id are real duplicates.
+  const pending: number[] = [];
+  cases.forEach((c, i) => {
     const ext = c.externalId?.trim();
-    let candidates = ext && idKey ? byExternal.get(ext) : undefined;
-    if (!candidates?.length)
-      candidates = byPathTitle.get(`${c.suitePath.join(" > ")}\u0000${norm(c.title)}`);
-    if (!candidates?.length) return null;
-    if (candidates.length > 1) return "ambiguous";
-    const id = candidates[0];
-    if (claimed.has(id)) return "ambiguous";
-    claimed.add(id);
-    return id;
+    const hits = ext && idKey ? byExternal.get(ext) : undefined;
+    if (!hits?.length) return pending.push(i);
+    if (hits.length > 1 || claimed.has(hits[0])) return void (result[i] = "ambiguous");
+    claimed.add(hits[0]);
+    result[i] = hits[0];
   });
+
+  // Pass 2: suite path + title, paired in order inside each same-key group.
+  const groups = new Map<string, number[]>();
+  for (const i of pending) {
+    const key = `${cases[i].suitePath.join(" > ")}\u0000${norm(cases[i].title)}`;
+    const g = groups.get(key);
+    if (g) g.push(i);
+    else groups.set(key, [i]);
+  }
+  for (const [key, fileIdx] of Array.from(groups.entries())) {
+    // A candidate that already carries a different source id belongs to
+    // another case of the source tool — don't take it over by title.
+    const candidates = (byPathTitle.get(key) ?? []).filter(
+      (id) =>
+        !claimed.has(id) &&
+        !(hasExternal.has(id) && fileIdx.some((i) => cases[i].externalId?.trim()))
+    );
+    if (!candidates.length) continue; // all new → create
+    if (candidates.length !== fileIdx.length) {
+      for (const i of fileIdx) result[i] = "ambiguous";
+      continue;
+    }
+    fileIdx.forEach((i, n) => {
+      claimed.add(candidates[n]);
+      result[i] = candidates[n];
+    });
+  }
+  return result;
 }

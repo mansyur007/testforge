@@ -95,9 +95,15 @@ export async function POST(
     const actionOf = (t: MatchTarget) => (t === "ambiguous" ? "skip" : t ? "update" : "create");
     const ambiguous = parsed.cases.filter((_, i) => targets[i] === "ambiguous");
     const warnings = [
-      ...ambiguous.map(
-        (c) =>
-          `"${c.title}": several existing cases match (same Qase ID, or same suite + title) — skipped; remove the duplicates and import again`
+      // One line per suite + title, not per case: same-title groups repeat.
+      ...Array.from(
+        ambiguous.reduce((m, c) => {
+          const label = `${c.suitePath.length ? c.suitePath.join(" > ") + " > " : ""}${c.title}`;
+          return m.set(label, (m.get(label) ?? 0) + 1);
+        }, new Map<string, number>())
+      ).map(
+        ([label, n]) =>
+          `"${label}"${n > 1 ? ` (${n} cases in file)` : ""}: the existing cases with this suite + title can't be matched one-to-one — skipped; remove the extra copies in TestForge and import again`
       ),
       ...fieldNotes,
       ...parsed.toolWarnings,
