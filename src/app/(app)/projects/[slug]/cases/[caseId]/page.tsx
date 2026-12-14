@@ -365,6 +365,15 @@ export default async function CaseDetailPage({
                             </span>
                           )}
                           <Markdown>{step.action}</Markdown>
+                          {step.data && (
+                            <div
+                              className="mt-1.5 whitespace-pre-wrap rounded bg-surface-muted px-2 py-1 font-mono text-xs text-content-muted"
+                              data-testid="step-data"
+                            >
+                              <span className="font-sans font-medium text-content-subtle">Data: </span>
+                              {step.data}
+                            </div>
+                          )}
                         </div>
                         <div className="flex gap-1 text-content-muted">
                           {step.expected && (
@@ -389,6 +398,17 @@ export default async function CaseDetailPage({
               </div>
             )}
           </section>
+          {testCase.postconditions && (
+            <section
+              className="rounded-xl border border-hairline bg-surface p-6"
+              data-testid="case-postconditions"
+            >
+              <h3 className="mb-2 text-sm font-semibold uppercase text-content-subtle">
+                Postconditions
+              </h3>
+              <Markdown>{testCase.postconditions}</Markdown>
+            </section>
+          )}
 
           <section className="rounded-xl border border-hairline bg-surface p-6">
             <h3 className="mb-3 text-sm font-semibold uppercase text-content-subtle">

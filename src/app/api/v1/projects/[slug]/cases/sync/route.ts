@@ -8,7 +8,7 @@ import {
   serializeCase,
   requirePerm,
 } from "@/lib/api";
-import { PRIORITIES, CASE_TYPES, caseDisplayId } from "@/lib/constants";
+import { PRIORITIES, CASE_TYPES, caseDisplayId, inlineStep, type InlineStep } from "@/lib/constants";
 import { dispatchWebhook } from "@/lib/webhooks";
 import { recordRevision } from "@/lib/case-revisions";
 
@@ -28,22 +28,26 @@ type SyncFields = {
   type?: unknown;
   tags?: unknown; // string[]
   preconditions?: unknown;
-  steps?: unknown; // [{action, expected?}]
+  postconditions?: unknown;
+  steps?: unknown; // [{action, expected?, data?}]
   expected?: unknown;
 };
 
 type SyncItem = { displayId?: unknown; baseRev?: unknown; fields?: SyncFields };
 
-function normalizeSteps(raw: unknown): { action: string; expected: string }[] | null {
+function normalizeSteps(raw: unknown): InlineStep[] | null {
   if (!Array.isArray(raw)) return null;
-  const steps: { action: string; expected: string }[] = [];
+  const steps: InlineStep[] = [];
   for (const s of raw) {
     if (!s || typeof s !== "object") return null;
-    const step = s as { action?: unknown; expected?: unknown };
-    steps.push({
-      action: String(step.action ?? ""),
-      expected: String(step.expected ?? ""),
-    });
+    const step = s as { action?: unknown; expected?: unknown; data?: unknown };
+    steps.push(
+      inlineStep({
+        action: String(step.action ?? ""),
+        expected: String(step.expected ?? ""),
+        data: step.data != null ? String(step.data) : undefined,
+      })
+    );
   }
   return steps;
 }
@@ -166,6 +170,10 @@ export async function POST(
       fields.preconditions !== undefined
         ? String(fields.preconditions ?? "") || null
         : undefined;
+    const postconditions =
+      fields.postconditions !== undefined
+        ? String(fields.postconditions ?? "") || null
+        : undefined;
     const expectedResult =
       fields.expected !== undefined
         ? String(fields.expected ?? "") || null
@@ -198,6 +206,7 @@ export async function POST(
           seq: counter.caseCounter,
           title,
           preconditions: preconditions ?? null,
+          postconditions: postconditions ?? null,
           stepsJson: JSON.stringify(steps ?? []),
           expectedResult: expectedResult ?? null,
           priority: priority ?? "MEDIUM",
@@ -269,6 +278,8 @@ export async function POST(
       (tags === undefined || tags === existing.tags) &&
       (preconditions === undefined ||
         preconditions === (existing.preconditions ?? null)) &&
+      (postconditions === undefined ||
+        postconditions === (existing.postconditions ?? null)) &&
       (expectedResult === undefined ||
         expectedResult === (existing.expectedResult ?? null)) &&
       (suiteId === undefined || suiteId === existing.suiteId) &&
@@ -292,6 +303,7 @@ export async function POST(
         ...(type !== undefined ? { type } : {}),
         ...(tags !== undefined ? { tags } : {}),
         ...(preconditions !== undefined ? { preconditions } : {}),
+        ...(postconditions !== undefined ? { postconditions } : {}),
         ...(expectedResult !== undefined ? { expectedResult } : {}),
         ...(suiteId !== undefined ? { suiteId } : {}),
         ...(steps !== undefined ? { stepsJson: JSON.stringify(steps) } : {}),

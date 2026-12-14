@@ -8,11 +8,12 @@ import { restoreRevision } from "@/app/actions/cases";
 // Snapshots arrive fully expanded (shared steps resolved at write time), so
 // the diff is plain data comparison — no live lookups needed.
 
-type SnapshotStep = { action: string; expected: string };
+type SnapshotStep = { action: string; expected: string; data?: string };
 type Snapshot = {
   title: string;
   description: string | null;
   preconditions: string | null;
+  postconditions?: string | null;
   steps: SnapshotStep[];
   expectedResult: string | null;
   priority: string;
@@ -41,6 +42,7 @@ const FIELDS: { key: keyof Snapshot; label: string }[] = [
   { key: "title", label: "Title" },
   { key: "description", label: "Description" },
   { key: "preconditions", label: "Preconditions" },
+  { key: "postconditions", label: "Postconditions" },
   { key: "steps", label: "Steps" },
   { key: "expectedResult", label: "Expected Result" },
   { key: "priority", label: "Priority" },
@@ -81,7 +83,9 @@ function StepsDiff({ prev, next }: { prev: SnapshotStep[]; next: SnapshotStep[] 
     const a = prev[i];
     const b = next[i];
     const text = (s: SnapshotStep) =>
-      s.expected ? `${s.action} ↳ ${s.expected}` : s.action;
+      [s.action, s.data ? `[data: ${s.data}]` : "", s.expected ? `↳ ${s.expected}` : ""]
+        .filter(Boolean)
+        .join(" ");
     if (a && b && text(a) === text(b)) {
       rows.push(
         <li key={i} className="text-content-muted">

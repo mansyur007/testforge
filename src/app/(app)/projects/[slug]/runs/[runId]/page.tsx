@@ -319,6 +319,9 @@ export default async function RunDetailPage({
           const baseTitle = snapshot?.title ?? r.testCase.title;
           const basePreconditions = snapshot ? snapshot.preconditions : r.testCase.preconditions;
           const baseExpectedResult = snapshot ? snapshot.expectedResult : r.testCase.expectedResult;
+          const basePostconditions = snapshot
+            ? snapshot.postconditions ?? null
+            : r.testCase.postconditions;
 
           // F-13: substitute {{var}} -> this result's dataset row values;
           // cases without datasets (datasetName null) render unchanged.
@@ -334,11 +337,15 @@ export default async function RunDetailPage({
           const expectedResult = datasetValues
             ? substituteVars(baseExpectedResult, datasetValues)
             : baseExpectedResult ?? "";
+          const postconditions = datasetValues
+            ? substituteVars(basePostconditions, datasetValues)
+            : basePostconditions ?? "";
           const steps = datasetValues
             ? expanded.map((s) => ({
                 ...s,
                 action: substituteVars(s.action, datasetValues),
                 expected: substituteVars(s.expected, datasetValues),
+                ...(s.data ? { data: substituteVars(s.data, datasetValues) } : {}),
               }))
             : expanded;
           return {
@@ -358,6 +365,7 @@ export default async function RunDetailPage({
           muted: isMuted(r.testCase.mutedAt), // F-21
 
           preconditions,
+          postconditions,
           expectedResult,
           steps,
           attachments: (attachmentsByResult.get(r.id) ?? []).map((a) => ({

@@ -62,7 +62,13 @@ export function ToolImporter({
       } else {
         setPreview(null);
         setMessage(
-          `✅ ${data.imported} test cases imported (${data.suitesCreated} suites created).`
+          `✅ ${data.imported} test cases imported (${data.suitesCreated} suites created).` +
+            (data.fieldsCreated?.length
+              ? ` Custom fields created: ${data.fieldsCreated.join(", ")}.`
+              : "") +
+            (data.fieldsSkipped?.length
+              ? ` Not imported (no permission to create fields): ${data.fieldsSkipped.join(", ")}.`
+              : "")
         );
         router.refresh();
       }

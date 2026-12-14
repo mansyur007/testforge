@@ -34,6 +34,7 @@ async function loadCase(project: PublicProject, caseId: string) {
       title: true,
       description: true,
       preconditions: true,
+      postconditions: true,
       stepsJson: true,
       expectedResult: true,
       priority: true,
@@ -175,6 +176,12 @@ export default async function PublicCaseDetailPage({
                 <div className="grid flex-1 gap-2 md:grid-cols-2">
                   <div className="min-w-0">
                     <Markdown>{step.action}</Markdown>
+                    {step.data && (
+                      <div className="mt-1.5 whitespace-pre-wrap rounded bg-surface-muted px-2 py-1 font-mono text-xs text-content-muted">
+                        <span className="font-sans font-medium text-content-subtle">Data: </span>
+                        {step.data}
+                      </div>
+                    )}
                   </div>
                   <div className="flex gap-1 text-content-muted">
                     {step.expected && (
@@ -200,6 +207,15 @@ export default async function PublicCaseDetailPage({
           </div>
         )}
       </section>
+
+      {testCase.postconditions && (
+        <section className="rounded-xl border border-hairline bg-surface p-6">
+          <h2 className="mb-2 text-sm font-semibold uppercase text-content-subtle">
+            Postconditions
+          </h2>
+          <Markdown>{testCase.postconditions}</Markdown>
+        </section>
+      )}
     </>
   );
 }

@@ -8,6 +8,13 @@ export const CASE_TYPES = [
   "PERFORMANCE",
   "SECURITY",
   "E2E",
+  // Qase import parity — case types Qase has and TestForge originally lacked.
+  "ACCEPTANCE",
+  "INTEGRATION",
+  "USABILITY",
+  "COMPATIBILITY",
+  "EXPLORATORY",
+  "OTHER",
 ] as const;
 // F-15: IN_REVIEW & APPROVED are driven by the review flow (a reviewer acts on
 // them), never set directly from the case form or bulk edit — those use
@@ -81,8 +88,21 @@ export const PRIORITY_BADGES: Record<string, string> = {
 // F-04: a case's stepsJson array mixes inline steps with references to a
 // SharedStepGroup. Old data contains only inline items, so the union is
 // backward-compatible. Expansion lives in src/lib/steps.ts.
-export type InlineStep = { action: string; expected: string };
+// `data` = optional test data for the step (e.g. "username = demo"); absent on
+// most steps, so consumers must treat it as optional.
+export type InlineStep = { action: string; expected: string; data?: string };
 export type SharedStepRef = { shared: string }; // SharedStepGroup id
+
+/** Copy an inline step keeping only its known fields; `data` is dropped when
+ * blank so stored JSON stays identical for steps that never had test data. */
+export function inlineStep(s: { action?: unknown; expected?: unknown; data?: unknown }): InlineStep {
+  const data = typeof s.data === "string" ? s.data.trim() : "";
+  return {
+    action: typeof s.action === "string" ? s.action : String(s.action ?? ""),
+    expected: typeof s.expected === "string" ? s.expected : String(s.expected ?? ""),
+    ...(data ? { data } : {}),
+  };
+}
 export type TestStep = InlineStep | SharedStepRef;
 
 export function isSharedRef(s: TestStep): s is SharedStepRef {

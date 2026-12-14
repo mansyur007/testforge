@@ -4,7 +4,7 @@ import type { CustomFieldDef } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
-import { PRIORITIES, CASE_TYPES } from "@/lib/constants";
+import { PRIORITIES, CASE_TYPES, inlineStep } from "@/lib/constants";
 import { validateCustomValues } from "@/lib/custom-fields";
 import { recordRevision } from "@/lib/case-revisions";
 import { parseDuration } from "@/lib/duration";
@@ -158,13 +158,16 @@ export async function POST(req: NextRequest) {
     });
     // Steps are pipe-separated; within a step, an optional "::" splits the
     // action from its per-step expected result (e.g. "Click Login :: Dashboard").
+    // Optional `step_data` is pipe-separated too, aligned with `steps` by
+    // position (blank entries = no data for that step).
+    const stepData = (row.step_data ?? "").split("|").map((s) => s.trim());
     const steps = (row.steps ?? "")
       .split("|")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((segment) => {
+      .map((segment, i) => ({ segment: segment.trim(), data: stepData[i] ?? "" }))
+      .filter((s) => s.segment)
+      .map(({ segment, data }) => {
         const [action, ...rest] = segment.split("::");
-        return { action: action.trim(), expected: rest.join("::").trim() };
+        return inlineStep({ action: action.trim(), expected: rest.join("::").trim(), data });
       });
     const created = await db.testCase.create({
       data: {
@@ -174,6 +177,7 @@ export async function POST(req: NextRequest) {
         title: row.title.trim(),
         description: row.description?.trim() || null,
         preconditions: row.preconditions?.trim() || null,
+        postconditions: row.postconditions?.trim() || null,
         stepsJson: JSON.stringify(steps),
         expectedResult: row.expected_result?.trim() || null,
         priority: row.priority?.toUpperCase() || "MEDIUM",

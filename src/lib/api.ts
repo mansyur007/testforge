@@ -136,6 +136,7 @@ export function serializeCase(
     title: c.title,
     description: c.description,
     preconditions: c.preconditions,
+    postconditions: c.postconditions,
     steps,
     ...(stepGroups ? { stepsExpanded: expandSteps(steps, stepGroups) } : {}),
     expectedResult: c.expectedResult,

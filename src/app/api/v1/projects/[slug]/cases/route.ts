@@ -190,6 +190,7 @@ export async function POST(
       title,
       description: body.description ?? null,
       preconditions: body.preconditions ?? null,
+      postconditions: body.postconditions ?? null,
       stepsJson: JSON.stringify(body.steps ?? []),
       expectedResult: body.expectedResult ?? null,
       priority,

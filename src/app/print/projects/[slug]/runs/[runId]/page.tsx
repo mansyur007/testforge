@@ -315,6 +315,7 @@ export default async function PrintRunReportPage({
                                   </div>
                                 )}
                                 <Markdown>{s.action}</Markdown>
+                                {s.data && <div className="tf-secondary">Data: {s.data}</div>}
                               </td>
                               <td>{s.expected ? <Markdown>{s.expected}</Markdown> : null}</td>
                             </tr>

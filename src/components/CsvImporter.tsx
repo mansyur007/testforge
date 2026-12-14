@@ -12,7 +12,9 @@ const FIXED_TARGETS = [
   { key: "description", label: "Description" },
   { key: "preconditions", label: "Preconditions" },
   { key: "steps", label: "Steps" },
+  { key: "step_data", label: "Step data" },
   { key: "expected_result", label: "Expected result" },
+  { key: "postconditions", label: "Postconditions" },
   { key: "priority", label: "Priority" },
   { key: "type", label: "Type" },
   { key: "tags", label: "Tags" },
@@ -98,7 +100,11 @@ export function CsvImporter({
         <code className="rounded bg-surface-muted px-1">steps</code> (separate steps
         with <code className="rounded bg-surface-muted px-1">|</code>; optional per-step
         expected after <code className="rounded bg-surface-muted px-1">::</code>),{" "}
+        <code className="rounded bg-surface-muted px-1">step_data</code> (per-step test
+        data, <code className="rounded bg-surface-muted px-1">|</code>-separated in the same
+        order as steps),{" "}
         <code className="rounded bg-surface-muted px-1">expected_result</code>,{" "}
+        <code className="rounded bg-surface-muted px-1">postconditions</code>,{" "}
         <code className="rounded bg-surface-muted px-1">priority</code>,{" "}
         <code className="rounded bg-surface-muted px-1">type</code>,{" "}
         <code className="rounded bg-surface-muted px-1">tags</code>. If your CSV uses

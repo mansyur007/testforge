@@ -46,6 +46,7 @@ export type PrintCase = {
   estimateSeconds: number | null;
   requirements: { refId: string; title: string }[];
   preconditions: string;
+  postconditions: string;
   isGherkin: boolean;
   gherkin: string | null;
   steps: ExpandedStep[];
@@ -262,6 +263,7 @@ export async function loadCaseCatalog(
         title: r.requirement.title,
       })),
       preconditions: c.preconditions ?? "",
+      postconditions: c.postconditions ?? "",
       isGherkin,
       gherkin: isGherkin ? (rawSteps[0] as { gherkin: string }).gherkin : null,
       steps,

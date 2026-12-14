@@ -50,19 +50,23 @@ export async function GET(req: NextRequest) {
     );
   };
 
-  const rows = project.cases.map((c) => ({
+  const rows = project.cases.map((c) => {
+    const expanded = expandSteps(JSON.parse(c.stepsJson || "[]") as TestStep[], stepGroups);
+    return {
     id: caseDisplayId(project.slug, c.seq),
     title: c.title,
     suite: c.suite?.name ?? "",
     description: c.description ?? "",
     preconditions: c.preconditions ?? "",
-    steps: expandSteps(JSON.parse(c.stepsJson || "[]") as TestStep[], stepGroups)
+    steps: expanded
       .map((s) => {
         const action = s.fromShared ? `[shared: ${s.fromShared.title}] ${s.action}` : s.action;
         return s.expected?.trim() ? `${action} :: ${s.expected}` : action;
       })
       .join(" | "),
+    step_data: expanded.some((s) => s.data) ? expanded.map((s) => s.data ?? "").join(" | ") : "",
     expected_result: c.expectedResult ?? "",
+    postconditions: c.postconditions ?? "",
     priority: c.priority,
     type: c.type,
     status: c.status,
@@ -70,7 +74,8 @@ export async function GET(req: NextRequest) {
     tags: c.tags,
     estimate: formatDuration(c.estimateSeconds),
     ...customCols(c),
-  }));
+    };
+  });
 
   const columns = [
     { header: "ID", key: "id", width: 14 },
@@ -79,7 +84,9 @@ export async function GET(req: NextRequest) {
     { header: "Description", key: "description", width: 30 },
     { header: "Preconditions", key: "preconditions", width: 30 },
     { header: "Steps", key: "steps", width: 50 },
+    { header: "Step Data", key: "step_data", width: 30 },
     { header: "Expected Result", key: "expected_result", width: 30 },
+    { header: "Postconditions", key: "postconditions", width: 30 },
     { header: "Priority", key: "priority", width: 12 },
     { header: "Type", key: "type", width: 14 },
     { header: "Status", key: "status", width: 14 },

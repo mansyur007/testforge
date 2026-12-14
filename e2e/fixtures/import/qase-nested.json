@@ -1,0 +1,80 @@
+{
+  "suites": [
+    {
+      "id": 45,
+      "title": "Nested Qase Account",
+      "description": "Account management flows",
+      "preconditions": "A staging tenant exists",
+      "suites": [
+        {
+          "id": 99,
+          "title": "Sign in",
+          "description": null,
+          "preconditions": null,
+          "suites": [],
+          "cases": [
+            {
+              "id": 9001,
+              "title": "Nested Qase sign in with valid credentials",
+              "description": null,
+              "preconditions": "User account exists",
+              "postconditions": "User session is active",
+              "priority": "undefined",
+              "severity": "major",
+              "type": "acceptance",
+              "behavior": "positive",
+              "layer": "e2e",
+              "automation": "automated",
+              "status": "actual",
+              "is_flaky": "yes",
+              "is_muted": "no",
+              "milestone": { "id": 3, "title": "Release 1.0" },
+              "custom_fields": [{ "id": 7, "title": "Component", "value": "Auth" }],
+              "steps_type": "classic",
+              "steps": [
+                { "position": 1, "action": "Open the login page", "expected_result": "Login form is shown", "data": "", "steps": [] },
+                { "position": 2, "action": "Type {{username}} in the username field", "expected_result": "", "data": "username = demo_user", "steps": [] },
+                { "position": 3, "action": "Click the login button", "expected_result": "Dashboard is shown", "data": "", "steps": [] }
+              ],
+              "tags": ["Katalon"],
+              "params": { "browser": ["chrome", "firefox"] },
+              "is_muted_reason": null
+            },
+            {
+              "id": 9002,
+              "title": "Nested Qase gherkin sign out",
+              "priority": "low",
+              "severity": "minor",
+              "type": "functional",
+              "automation": "to-be-automated",
+              "status": "draft",
+              "is_muted": "yes",
+              "steps_type": "gherkin",
+              "steps": [
+                { "position": 1, "action": "Scenario: Sign out\n  Given I am signed in\n  When I click Sign Out\n  Then I see the login page", "expected_result": "", "data": "", "steps": [] }
+              ],
+              "tags": [],
+              "params": []
+            }
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "id": 9003,
+          "title": "Nested Qase reset password with an unknown username",
+          "priority": "undefined",
+          "severity": "normal",
+          "type": "other",
+          "automation": "is-not-automated",
+          "status": "deprecated",
+          "steps": [
+            { "position": 1, "action": "Request a recovery link for an unknown username", "expected_result": "Error message is shown", "data": "", "steps": [] }
+          ],
+          "tags": [],
+          "params": []
+        }
+      ]
+    }
+  ]
+}

@@ -53,7 +53,9 @@ export async function GET(req: NextRequest) {
   };
 
   const csv = Papa.unparse(
-    project.cases.map((c) => ({
+    project.cases.map((c) => {
+      const expanded = expandSteps(JSON.parse(c.stepsJson || "[]") as TestStep[], stepGroups);
+      return {
       id: caseDisplayId(project.slug, c.seq),
       title: c.title,
       suite: c.suite?.name ?? "",
@@ -64,10 +66,7 @@ export async function GET(req: NextRequest) {
       // so an exported CSV round-trips cleanly back through import.
       // F-04: shared references export EXPANDED with a "[shared: <title>]"
       // marker; re-importing yields plain inline steps (documented).
-      steps: expandSteps(
-        JSON.parse(c.stepsJson || "[]") as TestStep[],
-        stepGroups
-      )
+      steps: expanded
         .map((s) => {
           const action = s.fromShared
             ? `[shared: ${s.fromShared.title}] ${s.action}`
@@ -75,7 +74,13 @@ export async function GET(req: NextRequest) {
           return s.expected?.trim() ? `${action} :: ${s.expected}` : action;
         })
         .join(" | "),
+      // Per-step test data, " | "-separated and aligned with `steps`; blank
+      // when no step has data so the column stays empty for most projects.
+      step_data: expanded.some((s) => s.data)
+        ? expanded.map((s) => s.data ?? "").join(" | ")
+        : "",
       expected_result: c.expectedResult ?? "",
+      postconditions: c.postconditions ?? "",
       priority: c.priority,
       type: c.type,
       status: c.status,
@@ -83,7 +88,8 @@ export async function GET(req: NextRequest) {
       tags: c.tags,
       estimate: formatDuration(c.estimateSeconds),
       ...customCols(c),
-    }))
+      };
+    })
   );
 
   return new NextResponse(csv, {

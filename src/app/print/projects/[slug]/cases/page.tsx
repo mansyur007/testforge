@@ -93,6 +93,7 @@ function CaseSection({ c }: { c: PrintCase }) {
                     </div>
                   )}
                   <Markdown>{s.action}</Markdown>
+                  {s.data && <div className="tf-secondary">Data: {s.data}</div>}
                 </td>
                 <td>{s.expected ? <Markdown>{s.expected}</Markdown> : null}</td>
               </tr>
@@ -105,6 +106,13 @@ function CaseSection({ c }: { c: PrintCase }) {
         <div className="tf-expected">
           <div className="tf-meta-label">Expected result</div>
           <Markdown>{c.expectedResult}</Markdown>
+        </div>
+      )}
+
+      {c.postconditions.trim() && (
+        <div style={{ margin: "2mm 0" }}>
+          <div className="tf-meta-label">Postconditions</div>
+          <Markdown>{c.postconditions}</Markdown>
         </div>
       )}
 

@@ -49,6 +49,12 @@ export const TEMPLATE_CASE_TYPES = [
   "PERFORMANCE",
   "SECURITY",
   "E2E",
+  "ACCEPTANCE",
+  "INTEGRATION",
+  "USABILITY",
+  "COMPATIBILITY",
+  "EXPLORATORY",
+  "OTHER",
 ];
 
 // A template is a starter pack, not a bulk-import channel — `/api/import/cases`

@@ -80,6 +80,63 @@ test(`TC-${TC}-32 Qase import: JSON suites/cases, severity fallback priority`, a
   expect(body.data.length).toBeGreaterThan(0);
 });
 
+test(`TC-${TC}-32b Qase import: nested UI export keeps every Qase property`, async ({ page }) => {
+  await login(page);
+  await uploadFixture(page, "qase", "qase-nested.json");
+  await page.click('[data-testid="import-preview-qase"]');
+
+  const result = page.locator('[data-testid="import-preview-result-qase"]');
+  await expect(result).toContainText("3");
+  await expect(result).toContainText("custom fields will be created");
+
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText(
+    "3 test cases imported"
+  );
+
+  const find = async (q: string) => {
+    const res = await page.request.get(`/api/v1/projects/${E2E.projectSlug}/cases?q=${encodeURIComponent(q)}`);
+    const body = await res.json();
+    expect(body.data.length).toBeGreaterThan(0);
+    return body.data[0];
+  };
+
+  // Classic case: columns, step data, params -> datasets, metadata -> custom fields.
+  const signIn = await find("Nested Qase sign in with valid credentials");
+  expect(signIn.automationStatus).toBe("AUTOMATED");
+  expect(signIn.status).toBe("ACTIVE");
+  expect(signIn.type).toBe("ACCEPTANCE");
+  expect(signIn.priority).toBe("HIGH"); // priority "undefined" -> severity major
+  expect(signIn.postconditions).toBe("User session is active");
+  expect(signIn.steps[1].data).toBe("username = demo_user");
+  expect(signIn.steps[0].data).toBeUndefined();
+  expect(signIn.datasets).toHaveLength(2);
+  expect(signIn.custom).toMatchObject({
+    severity: "major",
+    behavior: "positive",
+    layer: "e2e",
+    flaky: true,
+    milestone: "Release 1.0",
+    qase_id: "9001",
+  });
+
+  // Gherkin + draft + muted.
+  const signOut = await find("Nested Qase gherkin sign out");
+  expect(signOut.status).toBe("DRAFT");
+  expect(signOut.automationStatus).toBe("IN_PROGRESS");
+  expect(signOut.muted).toBe(true);
+  expect(signOut.steps[0].gherkin).toContain("When I click Sign Out");
+
+  const reset = await find("Nested Qase reset password with an unknown username");
+  expect(reset.status).toBe("DEPRECATED");
+  expect(reset.type).toBe("OTHER");
+
+  // Step data and postconditions render on the case page.
+  await page.goto(`/projects/${E2E.projectSlug}/cases/${signIn.id}`);
+  await expect(page.locator('[data-testid="step-data"]')).toContainText("username = demo_user");
+  await expect(page.locator('[data-testid="case-postconditions"]')).toContainText("User session is active");
+});
+
 test(`TC-${TC}-33 TestLink import: nested testsuite tree, importance mapping`, async ({
   page,
 }) => {

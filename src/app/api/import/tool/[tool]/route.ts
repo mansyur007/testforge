@@ -7,6 +7,7 @@ import { parseTestLinkXml } from "@/lib/importers/testlink";
 import { parseFeatureFile } from "@/lib/importers/gherkin";
 import { commitImport } from "@/lib/importers/commit";
 import { ImportParseError, type ParsedImport } from "@/lib/importers/types";
+import { can } from "@/lib/permissions";
 
 // F-22: TestRail XML / Qase JSON / TestLink XML importers, mirroring the CSV
 // importer's dry-run-then-commit flow (see /api/import/cases). F-27 adds
@@ -52,11 +53,38 @@ export async function POST(
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
+  const canManageFields = await can(session.userId, project.id, "fields.manage");
+
   if (dryRun) {
     const suitePaths = new Set(
       parsed.cases.map((c) => c.suitePath.join(" > ")).filter(Boolean)
     );
+    // Tell the user up front which custom fields the commit would create, or
+    // which values it would drop for lack of permission.
+    const fieldNotes: string[] = [];
+    const usedLabels = new Set(
+      parsed.cases.flatMap((c) => Object.keys(c.custom).map((l) => l.toLowerCase().trim()))
+    );
+    const wanted = (parsed.autoFields ?? []).filter((f) => usedLabels.has(f.label.toLowerCase().trim()));
+    if (wanted.length) {
+      const defs = await db.customFieldDef.findMany({
+        where: { projectId: project.id, entity: "CASE" },
+        select: { key: true, label: true },
+      });
+      const missing = wanted.filter(
+        (f) => !defs.some((d) => d.key === f.key || d.label.toLowerCase().trim() === f.label.toLowerCase().trim())
+      );
+      if (missing.length)
+        fieldNotes.push(
+          canManageFields
+            ? `custom fields will be created: ${missing.map((f) => f.label).join(", ")}`
+            : `you lack the "fields.manage" permission, so these values will not be imported: ${missing
+                .map((f) => f.label)
+                .join(", ")} (ask a project admin to import, or to create these case fields first)`
+        );
+    }
     const warnings = [
+      ...fieldNotes,
       ...parsed.toolWarnings,
       ...parsed.cases.flatMap((c) => c.warnings.map((w) => `"${c.title}": ${w}`)),
     ];
@@ -74,10 +102,10 @@ export async function POST(
     });
   }
 
-  const { imported, suitesCreated } = await commitImport(
-    project.id,
-    session.userId,
-    parsed.cases
-  );
-  return NextResponse.json({ imported, suitesCreated });
+  const result = await commitImport(project.id, session.userId, parsed.cases, {
+    autoFields: parsed.autoFields,
+    suiteDescriptions: parsed.suiteDescriptions,
+    canManageFields,
+  });
+  return NextResponse.json(result);
 }
