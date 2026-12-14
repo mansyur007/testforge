@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { TFIcon } from "@/components/icons";
+import { Tooltip } from "@/components/Tooltip";
 import {
   caseDisplayId,
   parseTags,
@@ -477,12 +478,14 @@ export function CasesTable({
                   </td>
                   <td className="px-3 py-2.5">
                     <span className="inline-flex items-center gap-1.5">
-                      <Link
-                        href={`/projects/${projectSlug}/cases/${c.id}`}
-                        className="font-medium text-content-strong hover:text-accent-text"
-                      >
-                        {c.title}
-                      </Link>
+                      <Tooltip content={c.title}>
+                        <Link
+                          href={`/projects/${projectSlug}/cases/${c.id}`}
+                          className="font-medium text-content-strong hover:text-accent-text"
+                        >
+                          {c.title}
+                        </Link>
+                      </Tooltip>
                       {/* F-15: surface non-runnable/review states inline; ACTIVE
                           (the common runnable state) stays unlabeled. */}
                       {c.status && c.status !== "ACTIVE" && (

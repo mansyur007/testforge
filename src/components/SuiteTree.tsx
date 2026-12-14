@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TFIcon } from "@/components/icons";
 import { SuiteDropZone } from "@/components/SuiteDropZone";
 import { DeleteSuiteButton } from "@/components/DeleteSuiteButton";
+import { Tooltip } from "@/components/Tooltip";
 
 export type SuiteNode = {
   id: string;
@@ -217,32 +218,34 @@ export function SuiteTree({
               suiteId={node.id}
               className="flex min-w-0 flex-1 items-center"
             >
-              <Link
-                href={buildHref(node.id)}
-                data-testid={`suite-link-${node.id}`}
-                onClick={() => hasChildren && expand(node.id)}
-                className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1.5 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 ${
-                  active ? "bg-accent-soft font-medium text-accent-soft-fg" : "text-content"
-                }`}
-              >
-                <TFIcon
-                  name={open || active ? "folder-open" : "folder"}
-                  className={`h-4 w-4 shrink-0 ${active ? "text-accent-text" : "text-content-subtle"}`}
-                />
-                <span className="min-w-0 flex-1 truncate">{node.name}</span>
-                {node.caseCount > 0 && (
-                  <span
-                    data-testid={`suite-count-${node.id}`}
-                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
-                      active
-                        ? "bg-accent-soft text-accent-soft-fg"
-                        : "bg-surface-muted text-content-muted"
-                    }`}
-                  >
-                    {node.caseCount}
-                  </span>
-                )}
-              </Link>
+              <Tooltip content={node.name} className="flex min-w-0 flex-1">
+                <Link
+                  href={buildHref(node.id)}
+                  data-testid={`suite-link-${node.id}`}
+                  onClick={() => hasChildren && expand(node.id)}
+                  className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1.5 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 ${
+                    active ? "bg-accent-soft font-medium text-accent-soft-fg" : "text-content"
+                  }`}
+                >
+                  <TFIcon
+                    name={open || active ? "folder-open" : "folder"}
+                    className={`h-4 w-4 shrink-0 ${active ? "text-accent-text" : "text-content-subtle"}`}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{node.name}</span>
+                  {node.caseCount > 0 && (
+                    <span
+                      data-testid={`suite-count-${node.id}`}
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
+                        active
+                          ? "bg-accent-soft text-accent-soft-fg"
+                          : "bg-surface-muted text-content-muted"
+                      }`}
+                    >
+                      {node.caseCount}
+                    </span>
+                  )}
+                </Link>
+              </Tooltip>
               {canWrite && (
                 <DeleteSuiteButton
                   suiteId={node.id}

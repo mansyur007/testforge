@@ -697,3 +697,15 @@ svg.tficon.tf-onaccent .tf-acf {
     linear-gradient(rgb(var(--tf-accent) / 0.5) 0 0) right 0 bottom 0 / 0.8rem 1px;
   background-repeat: no-repeat;
 }
+
+/* Tooltip (components/Tooltip.tsx): tak terlihat sampai posisinya terukur
+   (getBoundingClientRect di Tooltip memaksa style opacity:0 dihitung dulu, jadi
+   transisinya jalan), lalu fade 150 ms. Opacity saja, aman untuk reduced motion. */
+.tf-tooltip {
+  opacity: 0;
+  transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.tf-tooltip[data-shown="true"] {
+  opacity: 1;
+}

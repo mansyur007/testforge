@@ -9,6 +9,7 @@ import {
   STATUS_BADGES,
 } from "@/lib/constants";
 import { SuiteFolderGrid } from "@/components/SuiteFolderGrid";
+import { Tooltip } from "@/components/Tooltip";
 import {
   publicMetadata,
   requirePublicProject,
@@ -251,13 +252,15 @@ export default async function PublicCasesPage({
                   {caseDisplayId(project.slug, c.seq)}
                 </td>
                 <td className="px-4 py-2.5">
-                  <Link
-                    href={`/public/${project.slug}/cases/${c.id}`}
-                    data-testid={`public-case-link-${c.id}`}
-                    className="font-medium text-content-strong hover:text-accent-soft-fg"
-                  >
-                    {c.title}
-                  </Link>
+                  <Tooltip content={c.title}>
+                    <Link
+                      href={`/public/${project.slug}/cases/${c.id}`}
+                      data-testid={`public-case-link-${c.id}`}
+                      className="font-medium text-content-strong hover:text-accent-soft-fg"
+                    >
+                      {c.title}
+                    </Link>
+                  </Tooltip>
                   {parseTags(c.tags).length > 0 && (
                     <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
                       {parseTags(c.tags).map((t) => (
