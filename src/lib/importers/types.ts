@@ -23,6 +23,7 @@ export type ImportedCase = {
   status?: string; // a CASE_FORM_STATUSES value; omitted = schema default (ACTIVE)
   mutedReason?: string; // set = import the case already muted (F-21) with this reason
   datasets?: { name: string; values: Record<string, string> }[]; // F-13 parameter rows
+  externalId?: string; // the source tool's case id, stored in ParsedImport.externalIdField — used to match on re-import
   custom: Record<string, string>; // source field label -> raw value, best-effort matched at commit time
   warnings: string[]; // per-case, e.g. "unknown priority '99' — defaulted to MEDIUM"
 };
@@ -43,6 +44,7 @@ export type ParsedImport = {
   toolWarnings: string[]; // parse-level, not tied to one case (e.g. "3 cases skipped: no title")
   autoFields?: AutoCustomField[];
   suiteDescriptions?: Record<string, string>; // suitePath.join(" > ") -> description, applied to suites the import creates
+  externalIdField?: { key: string; label: string }; // custom field holding ImportedCase.externalId
 };
 
 export class ImportParseError extends Error {}

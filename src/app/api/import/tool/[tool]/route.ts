@@ -6,6 +6,7 @@ import { parseQaseJson } from "@/lib/importers/qase";
 import { parseTestLinkXml } from "@/lib/importers/testlink";
 import { parseFeatureFile } from "@/lib/importers/gherkin";
 import { commitImport } from "@/lib/importers/commit";
+import { matchExistingCases, type MatchTarget } from "@/lib/importers/match";
 import { ImportParseError, type ParsedImport } from "@/lib/importers/types";
 import { can } from "@/lib/permissions";
 
@@ -38,6 +39,8 @@ export async function POST(
 
   const projectSlug = req.nextUrl.searchParams.get("project");
   const dryRun = req.nextUrl.searchParams.get("dryRun") === "true";
+  // "upsert" updates cases that already exist instead of duplicating them.
+  const mode = req.nextUrl.searchParams.get("mode") === "upsert" ? "upsert" : "create";
   const project = await db.project.findFirst({
     where: { slug: projectSlug ?? "", members: { some: { userId: session.userId } } },
   });
@@ -54,6 +57,8 @@ export async function POST(
   }
 
   const canManageFields = await can(session.userId, project.id, "fields.manage");
+  if (!dryRun && !(await can(session.userId, project.id, "case.write")))
+    return NextResponse.json({ error: "You don't have permission to create or edit test cases" }, { status: 403 });
 
   if (dryRun) {
     const suitePaths = new Set(
@@ -83,15 +88,30 @@ export async function POST(
                 .join(", ")} (ask a project admin to import, or to create these case fields first)`
         );
     }
+    const targets: MatchTarget[] =
+      mode === "upsert"
+        ? await matchExistingCases(project.id, parsed.cases, parsed.externalIdField)
+        : parsed.cases.map(() => null);
+    const actionOf = (t: MatchTarget) => (t === "ambiguous" ? "skip" : t ? "update" : "create");
+    const ambiguous = parsed.cases.filter((_, i) => targets[i] === "ambiguous");
     const warnings = [
+      ...ambiguous.map(
+        (c) =>
+          `"${c.title}": several existing cases match (same Qase ID, or same suite + title) — skipped; remove the duplicates and import again`
+      ),
       ...fieldNotes,
       ...parsed.toolWarnings,
       ...parsed.cases.flatMap((c) => c.warnings.map((w) => `"${c.title}": ${w}`)),
     ];
     return NextResponse.json({
+      mode,
       totalCases: parsed.cases.length,
       totalSuites: suitePaths.size,
-      sample: parsed.cases.slice(0, SAMPLE_SIZE).map((c) => ({
+      toCreate: targets.filter((t) => t === null).length,
+      toUpdate: targets.filter((t) => t && t !== "ambiguous").length,
+      toSkip: ambiguous.length,
+      sample: parsed.cases.slice(0, SAMPLE_SIZE).map((c, i) => ({
+        action: actionOf(targets[i]),
         title: c.title,
         suitePath: c.suitePath.join(" / ") || "(project root)",
         priority: c.priority,
@@ -106,6 +126,8 @@ export async function POST(
     autoFields: parsed.autoFields,
     suiteDescriptions: parsed.suiteDescriptions,
     canManageFields,
+    mode,
+    externalIdField: parsed.externalIdField,
   });
   return NextResponse.json(result);
 }

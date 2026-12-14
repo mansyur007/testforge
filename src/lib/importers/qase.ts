@@ -373,6 +373,7 @@ export function parseQaseJson(json: string): ParsedImport {
       automationStatus: mapEnum(c.automation, AUTOMATION_MAP, "NOT_AUTOMATED", "automation", warnings),
       ...(isYes(c.is_muted) ? { mutedReason: "Muted in Qase" } : {}),
       datasets: mapParams(c.params, warnings),
+      externalId: clean(c.id) || undefined,
       tags: mapTags(c.tags),
       custom,
       warnings,
@@ -400,5 +401,11 @@ export function parseQaseJson(json: string): ParsedImport {
     F_QASE_ID,
   ];
 
-  return { cases, toolWarnings: [], autoFields, suiteDescriptions };
+  return {
+    cases,
+    toolWarnings: [],
+    autoFields,
+    suiteDescriptions,
+    externalIdField: { key: F_QASE_ID.key, label: F_QASE_ID.label },
+  };
 }

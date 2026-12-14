@@ -1,7 +1,8 @@
-import type { CustomFieldDef } from "@prisma/client";
+import type { CustomFieldDef, Prisma, TestCase } from "@prisma/client";
 import { db } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { recordRevision } from "@/lib/case-revisions";
+import { matchExistingCases } from "./match";
 import type { AutoCustomField, ImportedCase } from "./types";
 
 // F-22: shared committer for every tool importer — creates suites by path
@@ -15,10 +16,17 @@ export type CommitOptions = {
   // Auto-creating custom field defs is a fields.manage action; without it the
   // importer only fills defs that already exist.
   canManageFields?: boolean;
+  // "upsert": update a case that already exists (see match.ts) instead of
+  // creating a duplicate. Default "create" keeps the original behavior.
+  mode?: "create" | "upsert";
+  externalIdField?: { key: string; label: string };
 };
 
 export type CommitResult = {
-  imported: number;
+  imported: number; // new cases created
+  updated: number; // existing cases changed (upsert)
+  unchanged: number; // existing cases matched but already identical (upsert)
+  skipped: string[]; // titles not imported: several existing cases matched (upsert)
   suitesCreated: number;
   fieldsCreated: string[]; // labels of custom field defs this import created
   fieldsSkipped: string[]; // auto fields not created (no permission) — their values were dropped
@@ -53,8 +61,31 @@ export async function commitImport(
   cases: ImportedCase[],
   options: CommitOptions = {}
 ): Promise<CommitResult> {
-  const result: CommitResult = { imported: 0, suitesCreated: 0, fieldsCreated: [], fieldsSkipped: [] };
+  const result: CommitResult = {
+    imported: 0,
+    updated: 0,
+    unchanged: 0,
+    skipped: [],
+    suitesCreated: 0,
+    fieldsCreated: [],
+    fieldsSkipped: [],
+  };
   if (!cases.length) return result;
+
+  // 0. Upsert: decide create / update / skip BEFORE any suite is created, so
+  // matching only ever sees the project as it was.
+  const targets =
+    options.mode === "upsert"
+      ? await matchExistingCases(projectId, cases, options.externalIdField)
+      : cases.map(() => null);
+  const toCreate: ImportedCase[] = [];
+  const toUpdate: { c: ImportedCase; id: string }[] = [];
+  cases.forEach((c, i) => {
+    const t = targets[i];
+    if (t === "ambiguous") result.skipped.push(c.title);
+    else if (t) toUpdate.push({ c, id: t });
+    else toCreate.push(c);
+  });
 
   // 1. Resolve/create every suite path first — sequential lookups so two
   // cases sharing a path never create duplicate sibling suites. A suite the
@@ -92,7 +123,8 @@ export async function commitImport(
     suiteCache.set(key, suite.id);
     return suite.id;
   }
-  for (const c of cases) await resolveSuitePath(c.suitePath);
+  // Updated cases keep their current suite; only new cases need a path.
+  for (const c of toCreate) await resolveSuitePath(c.suitePath);
 
   // 2. Custom fields. First make sure the importer's auto fields exist (only
   // those some case actually has a value for), then map every source label
@@ -148,19 +180,20 @@ export async function commitImport(
   const defByName = new Map<string, CustomFieldDef>();
   for (const d of active) defByName.set(norm(d.key), d);
   for (const d of active) defByName.set(norm(d.label), d); // label wins over key
-  function buildCustomJson(custom: Record<string, string>): string {
+  function buildCustom(custom: Record<string, string>): Record<string, unknown> {
     const out: Record<string, unknown> = {};
     for (const [label, value] of Object.entries(custom)) {
       const def = defByName.get(norm(label));
       if (def && value !== "") out[def.key] = coerceCustom(def, value);
     }
-    return JSON.stringify(out);
+    return out;
   }
+  const buildCustomJson = (custom: Record<string, string>) => JSON.stringify(buildCustom(custom));
 
   // 3. Chunked case creation.
   const now = new Date();
-  for (let i = 0; i < cases.length; i += CHUNK_SIZE) {
-    const chunk = cases.slice(i, i + CHUNK_SIZE);
+  for (let i = 0; i < toCreate.length; i += CHUNK_SIZE) {
+    const chunk = toCreate.slice(i, i + CHUNK_SIZE);
     const project = await db.project.update({
       where: { id: projectId },
       data: { caseCounter: { increment: chunk.length } },
@@ -200,15 +233,93 @@ export async function commitImport(
     result.imported += chunk.length;
   }
 
+  // 4. Upsert updates — one case at a time so each gets its own revision.
+  for (const { c, id } of toUpdate) {
+    const existing = await db.testCase.findUnique({ where: { id } });
+    if (!existing) continue;
+    const data = buildUpdate(existing, c, buildCustom(c.custom), userId, now);
+    if (!Object.keys(data).length) {
+      result.unchanged++;
+      continue;
+    }
+    await db.testCase.update({ where: { id }, data });
+    await recordRevision(id, userId); // summary lists the changed fields
+    result.updated++;
+  }
+
   await logAudit({
     userId,
     action: "case.import_tool",
     entityType: "project",
     entityId: projectId,
     detail: `${result.imported} cases, ${result.suitesCreated} suites created${
+      options.mode === "upsert"
+        ? `, ${result.updated} updated, ${result.unchanged} unchanged, ${result.skipped.length} skipped`
+        : ""
+    }${
       result.fieldsCreated.length ? `, fields created: ${result.fieldsCreated.join(", ")}` : ""
     }`,
   });
 
   return result;
+}
+
+const splitTags = (tags: string) =>
+  tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+/**
+ * The fields of `existing` an upsert changes. Non-destructive: an empty value
+ * in the file never erases TestForge content, tags and custom values merge,
+ * the suite is kept, a review outcome (IN_REVIEW / APPROVED) is not reset by a
+ * plain "active" source status, and an import never unmutes a case. Returns
+ * only fields whose value actually differs, so an identical re-import writes
+ * nothing.
+ */
+function buildUpdate(
+  existing: TestCase,
+  c: ImportedCase,
+  custom: Record<string, unknown>,
+  userId: string,
+  now: Date
+): Prisma.TestCaseUncheckedUpdateInput {
+  const data: Prisma.TestCaseUncheckedUpdateInput = {};
+  const set = <K extends keyof TestCase>(key: K, value: TestCase[K] | undefined) => {
+    if (value === undefined || value === "" || value === null) return;
+    if (value !== existing[key]) (data as Record<string, unknown>)[key] = value;
+  };
+
+  set("title", c.title);
+  set("description", c.description);
+  set("preconditions", c.preconditions);
+  set("postconditions", c.postconditions);
+  set("expectedResult", c.expectedResult);
+  if (c.steps.length) set("stepsJson", JSON.stringify(c.steps));
+  set("priority", c.priority);
+  set("type", c.type);
+  set("automationStatus", c.automationStatus);
+  if (c.status && !(c.status === "ACTIVE" && ["IN_REVIEW", "APPROVED"].includes(existing.status)))
+    set("status", c.status);
+  if (c.datasets?.length) set("datasetJson", JSON.stringify(c.datasets));
+
+  const tags = Array.from(new Set([...splitTags(existing.tags), ...splitTags(c.tags)])).join(",");
+  set("tags", tags);
+
+  let current: Record<string, unknown> = {};
+  try {
+    current = JSON.parse(existing.customJson || "{}");
+  } catch {
+    current = {};
+  }
+  if (Object.entries(custom).some(([k, v]) => JSON.stringify(current[k]) !== JSON.stringify(v)))
+    data.customJson = JSON.stringify({ ...current, ...custom });
+
+  if (c.mutedReason && !existing.mutedAt) {
+    data.mutedAt = now;
+    data.mutedReason = c.mutedReason;
+    data.mutedById = userId;
+  }
+  return data;
 }
