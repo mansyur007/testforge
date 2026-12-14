@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TFIcon } from "@/components/icons";
+import { Tooltip } from "@/components/Tooltip";
 
 export type SuiteFolder = {
   id: string;
@@ -44,27 +45,28 @@ export function SuiteFolderGrid({
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
           {folders.map((f) => (
             <li key={f.id}>
-              <Link
-                href={f.href}
-                data-testid={`suite-folder-card-${f.id}`}
-                title={f.name}
-                className="flex h-full items-center gap-3 rounded-xl border border-hairline bg-surface px-3 py-2.5 hover:border-accent-ring hover:bg-accent-soft/40"
-              >
-                <TFIcon
-                  name="folder"
-                  className="h-8 w-8 shrink-0 text-content-subtle"
-                />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-content-strong">
-                    {f.name}
+              <Tooltip content={f.name} className="flex h-full">
+                <Link
+                  href={f.href}
+                  data-testid={`suite-folder-card-${f.id}`}
+                  className="flex h-full w-full items-center gap-3 rounded-xl border border-hairline bg-surface px-3 py-2.5 hover:border-accent-ring hover:bg-accent-soft/40"
+                >
+                  <TFIcon
+                    name="folder"
+                    className="h-8 w-8 shrink-0 text-content-subtle"
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-content-strong">
+                      {f.name}
+                    </span>
+                    <span className="block truncate text-xs text-content-muted">
+                      {f.caseCount} {f.caseCount === 1 ? "case" : "cases"}
+                      {f.childCount > 0 &&
+                        ` · ${f.childCount} ${f.childCount === 1 ? "subfolder" : "subfolders"}`}
+                    </span>
                   </span>
-                  <span className="block truncate text-xs text-content-muted">
-                    {f.caseCount} {f.caseCount === 1 ? "case" : "cases"}
-                    {f.childCount > 0 &&
-                      ` · ${f.childCount} ${f.childCount === 1 ? "subfolder" : "subfolders"}`}
-                  </span>
-                </span>
-              </Link>
+                </Link>
+              </Tooltip>
             </li>
           ))}
         </ul>

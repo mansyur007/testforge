@@ -10,7 +10,7 @@ import { ProjectTabs } from "@/components/ProjectTabs";
 import { NewSuiteForm } from "@/components/NewSuiteForm";
 import { CasesTable } from "@/components/CasesTable";
 import { SuiteTree, type SuiteNode } from "@/components/SuiteTree";
-import { SuiteRail } from "@/components/SuiteRail";
+import { SuiteRail, SuiteRailLayout, SuiteRailShowButton } from "@/components/SuiteRail";
 import { SuiteFolderGrid } from "@/components/SuiteFolderGrid";
 import { SavedViewsMenu } from "@/components/SavedViewsMenu";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -228,7 +228,7 @@ export default async function ProjectPage({
 
       {/* Below md the suite rail stacks above the case list — side by side on a
           phone left the list ~60px wide. Desktop (≥md) is unchanged. */}
-      <div className="flex flex-col gap-6 md:flex-row">
+      <SuiteRailLayout slug={project.slug}>
         {/* Sidebar suite tree. Below md SuiteRail collapses this to a tappable
             "Test Suites" header so the cases table stays on the first screen;
             ≥md it is the same always-open w-64 column as before. */}
@@ -265,6 +265,8 @@ export default async function ProjectPage({
               192px to 51px. */}
           <div className="flex flex-wrap items-center gap-2 max-md:flex-col max-md:flex-nowrap max-md:items-stretch">
           <div className="contents max-md:flex max-md:flex-wrap max-md:items-stretch max-md:gap-2 max-md:[&>*]:grow max-md:[&_[data-testid=saved-views-trigger]]:w-full">
+            {/* Desktop only: brings the suite rail back after "hide". */}
+            <SuiteRailShowButton />
             <SavedViewsMenu
               projectId={project.id}
               projectSlug={project.slug}
@@ -450,7 +452,7 @@ export default async function ProjectPage({
             }))}
           />
         </div>
-      </div>
+      </SuiteRailLayout>
     </div>
   );
 }
