@@ -13,7 +13,7 @@ import { serializeCase } from "@/lib/api";
 import { expandSteps, isGherkinCaseSteps, loadStepGroups } from "@/lib/steps";
 import { saveAttachment } from "@/lib/attachments";
 import { getStorage } from "@/lib/storage";
-import type { TestStep } from "@/lib/constants";
+import { inlineStep, isSharedRef, type TestStep } from "@/lib/constants";
 import {
   collectCustomFromForm,
   mergeCustomJson,
@@ -74,6 +74,7 @@ function readCaseFields(formData: FormData) {
     title: String(formData.get("title") ?? "").trim(),
     description: String(formData.get("description") ?? "").trim() || null,
     preconditions: String(formData.get("preconditions") ?? "").trim() || null,
+    postconditions: String(formData.get("postconditions") ?? "").trim() || null,
     expectedResult: String(formData.get("expectedResult") ?? "").trim() || null,
     priority: String(formData.get("priority") ?? "MEDIUM"),
     type: String(formData.get("type") ?? "FUNCTIONAL"),
@@ -82,7 +83,13 @@ function readCaseFields(formData: FormData) {
     tags: String(formData.get("tags") ?? "").trim(),
     linkedIssues: String(formData.get("linkedIssues") ?? "").trim() || null,
     suiteId: String(formData.get("suiteId") ?? "") || null,
-    stepsJson: JSON.stringify(steps),
+    // Normalize inline steps (blank `data` dropped); shared refs and a Gherkin
+    // scenario pass through untouched.
+    stepsJson: JSON.stringify(
+      Array.isArray(steps) && !isGherkinCaseSteps(steps)
+        ? steps.map((s) => (isSharedRef(s) ? s : inlineStep(s)))
+        : steps
+    ),
     datasetJson: readDatasetJson(formData),
     estimateRaw,
     estimateSeconds: estimateRaw ? parseDuration(estimateRaw) : null,
@@ -270,6 +277,7 @@ export async function cloneCase(formData: FormData) {
       title: `${original.title} (Copy)`,
       description: original.description,
       preconditions: original.preconditions,
+      postconditions: original.postconditions,
       stepsJson: original.stepsJson,
       expectedResult: original.expectedResult,
       priority: original.priority,
@@ -445,12 +453,13 @@ export async function restoreRevision(
       title: snapshot.title,
       description: snapshot.description,
       preconditions: snapshot.preconditions,
+      postconditions: snapshot.postconditions ?? null,
       // F-27: a Gherkin snapshot's single step carries `gherkin` — restore it
       // as the raw scenario, not a flattened inline step.
       stepsJson: JSON.stringify(
         isGherkinCaseSteps(snapshot.steps)
           ? [{ gherkin: snapshot.steps[0].gherkin }]
-          : snapshot.steps.map((s) => ({ action: s.action, expected: s.expected }))
+          : snapshot.steps.map(inlineStep)
       ),
       expectedResult: snapshot.expectedResult,
       priority: snapshot.priority,
@@ -627,7 +636,7 @@ export async function copyCasesToProject(
     // into a single inline step (which would silently strip its format).
     const flattened = isGherkinCaseSteps(expanded)
       ? [{ gherkin: expanded[0].gherkin }]
-      : expanded.map((s) => ({ action: s.action, expected: s.expected }));
+      : expanded.map(inlineStep);
 
     const targetProject = await db.project.update({
       where: { id: targetProjectId },
@@ -641,6 +650,7 @@ export async function copyCasesToProject(
         title: original.title,
         description: original.description,
         preconditions: original.preconditions,
+        postconditions: original.postconditions,
         stepsJson: JSON.stringify(flattened),
         expectedResult: original.expectedResult,
         priority: original.priority,

@@ -122,7 +122,8 @@ export async function ImportSection({
               help={
                 <>
                   Upload a Qase JSON export with top-level <code className="rounded bg-surface-muted px-1">suites</code> and{" "}
-                  <code className="rounded bg-surface-muted px-1">cases</code> arrays.
+                  <code className="rounded bg-surface-muted px-1">cases</code> arrays, or Qase&apos;s own
+                  nested JSON export (suites inside suites). Step data and postconditions are kept.
                 </>
               }
             />

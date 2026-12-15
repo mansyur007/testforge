@@ -114,6 +114,7 @@ export async function POST(
           title: String(c.title).trim(),
           description: (c.description as string) ?? null,
           preconditions: (c.preconditions as string) ?? null,
+          postconditions: (c.postconditions as string) ?? null,
           stepsJson: JSON.stringify(c.steps ?? []),
           expectedResult: (c.expectedResult as string) ?? null,
           priority: c.priority ? String(c.priority).toUpperCase() : "MEDIUM",

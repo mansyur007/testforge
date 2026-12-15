@@ -195,6 +195,7 @@ export function openApiSpec() {
                               type: { type: "string" },
                               tags: { type: "array", items: { type: "string" } },
                               preconditions: { type: "string" },
+                              postconditions: { type: "string" },
                               steps: {
                                 type: "array",
                                 items: {
@@ -202,6 +203,7 @@ export function openApiSpec() {
                                   properties: {
                                     action: { type: "string" },
                                     expected: { type: "string" },
+                                    data: { type: "string", description: "Optional test data for the step." },
                                   },
                                 },
                               },
@@ -2135,6 +2137,7 @@ export function openApiSpec() {
           properties: {
             action: { type: "string" },
             expected: { type: "string" },
+            data: { type: "string", description: "Optional test data for the step, e.g. \"username = demo\"." },
             shared: { type: "string", description: "SharedStepGroup id (reference item)." },
           },
         },
@@ -2144,10 +2147,14 @@ export function openApiSpec() {
             title: { type: "string" },
             description: { type: ["string", "null"] },
             preconditions: { type: ["string", "null"] },
+            postconditions: {
+              type: ["string", "null"],
+              description: "State the system should be left in after the case.",
+            },
             steps: { type: "array", items: { $ref: "#/components/schemas/Step" } },
             expectedResult: { type: ["string", "null"] },
             priority: { type: "string", enum: ["CRITICAL", "HIGH", "MEDIUM", "LOW"] },
-            type: { type: "string", enum: ["FUNCTIONAL", "REGRESSION", "SMOKE", "PERFORMANCE", "SECURITY", "E2E"] },
+            type: { type: "string", enum: ["FUNCTIONAL", "REGRESSION", "SMOKE", "PERFORMANCE", "SECURITY", "E2E", "ACCEPTANCE", "INTEGRATION", "USABILITY", "COMPATIBILITY", "EXPLORATORY", "OTHER"] },
             status: {
               type: "string",
               enum: ["DRAFT", "IN_REVIEW", "APPROVED", "ACTIVE", "DEPRECATED"],
@@ -2500,7 +2507,7 @@ export function openApiSpec() {
               type: "object",
               additionalProperties: true,
               description:
-                "Full case fields at that moment: title, description, preconditions, steps (expanded), expectedResult, priority, type, status, automationStatus, tags, suiteId, assigneeId, linkedIssues, custom.",
+                "Full case fields at that moment: title, description, preconditions, postconditions, steps (expanded), expectedResult, priority, type, status, automationStatus, tags, suiteId, assigneeId, linkedIssues, custom.",
             },
             createdAt: { type: "string", format: "date-time" },
           },

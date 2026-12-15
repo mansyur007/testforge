@@ -15,6 +15,7 @@ export type CaseSnapshot = {
   title: string;
   description: string | null;
   preconditions: string | null;
+  postconditions?: string | null; // optional: snapshots written before the field existed lack it
   steps: ExpandedStep[];
   expectedResult: string | null;
   priority: string;
@@ -33,6 +34,7 @@ export const SNAPSHOT_FIELDS = [
   "title",
   "description",
   "preconditions",
+  "postconditions",
   "steps",
   "expectedResult",
   "priority",
@@ -66,6 +68,7 @@ export function buildSnapshot(
     title: c.title,
     description: c.description,
     preconditions: c.preconditions,
+    postconditions: c.postconditions,
     steps: expandSteps(steps, stepGroups),
     expectedResult: c.expectedResult,
     priority: c.priority,

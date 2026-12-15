@@ -81,6 +81,7 @@ export async function PATCH(
   }
   if ("description" in body) data.description = body.description ?? null;
   if ("preconditions" in body) data.preconditions = body.preconditions ?? null;
+  if ("postconditions" in body) data.postconditions = body.postconditions ?? null;
   if ("expectedResult" in body)
     data.expectedResult = body.expectedResult ?? null;
   if ("linkedIssues" in body) data.linkedIssues = body.linkedIssues ?? null;

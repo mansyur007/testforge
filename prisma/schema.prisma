@@ -690,7 +690,8 @@ model TestCase {
   title            String
   description      String?
   preconditions    String?
-  stepsJson        String    @default("[]") // [{action, expected}]
+  postconditions   String? // state the system should be left in after the case (Qase import parity)
+  stepsJson        String    @default("[]") // [{action, expected, data?}] — data = optional test data for the step
   expectedResult   String?
   priority         String    @default("MEDIUM") // CRITICAL | HIGH | MEDIUM | LOW
   type             String    @default("FUNCTIONAL") // FUNCTIONAL | REGRESSION | SMOKE | PERFORMANCE | SECURITY | E2E

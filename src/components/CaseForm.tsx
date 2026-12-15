@@ -73,6 +73,7 @@ export function CaseForm({
     title: string;
     description: string;
     preconditions: string;
+    postconditions?: string;
     expectedResult: string;
     priority: string;
     type: string;
@@ -114,7 +115,7 @@ export function CaseForm({
       ? extractVars(gherkinText, "")
       : steps
           .filter((s): s is InlineStep => !isSharedRef(s))
-          .flatMap((s) => extractVars(s.action, s.expected));
+          .flatMap((s) => extractVars(s.action, s.expected, s.data));
   const vars = Array.from(new Set([...discoveredVars, ...extraVars]));
 
   const setStep = (i: number, key: keyof InlineStep, value: string) => {
@@ -298,6 +299,19 @@ export function CaseForm({
             />
           </div>
           <div className="md:col-span-2">
+            <label className={labelCls}>Postconditions (Markdown supported)</label>
+            <MarkdownEditor
+              name="postconditions"
+              rows={2}
+              defaultValue={initial?.postconditions}
+              placeholder="State the system should be left in after the test..."
+              testId="case-postconditions-editor"
+              projectSlug={projectSlug}
+              entityType="CASE"
+              entityId={initial?.caseId}
+            />
+          </div>
+          <div className="md:col-span-2">
             <label className={labelCls}>Linked Issues (URLs, comma-separated)</label>
             <input
               name="linkedIssues"
@@ -410,6 +424,14 @@ export function CaseForm({
                   value={step.action}
                   onChange={(e) => setStep(i, "action", e.target.value)}
                   placeholder="Action step, e.g. Open the /login page"
+                  className={inputCls}
+                />
+                <textarea
+                  rows={1}
+                  value={step.data ?? ""}
+                  onChange={(e) => setStep(i, "data", e.target.value)}
+                  placeholder="Test data (optional)"
+                  data-testid={`step-data-${i}`}
                   className={inputCls}
                 />
                 <textarea

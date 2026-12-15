@@ -80,6 +80,176 @@ test(`TC-${TC}-32 Qase import: JSON suites/cases, severity fallback priority`, a
   expect(body.data.length).toBeGreaterThan(0);
 });
 
+test(`TC-${TC}-32b Qase import: nested UI export keeps every Qase property`, async ({ page }) => {
+  await login(page);
+  await uploadFixture(page, "qase", "qase-nested.json");
+  await page.click('[data-testid="import-preview-qase"]');
+
+  const result = page.locator('[data-testid="import-preview-result-qase"]');
+  await expect(result).toContainText("3");
+  await expect(result).toContainText("custom fields will be created");
+
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText(
+    "3 test cases imported"
+  );
+
+  const find = async (q: string) => {
+    const res = await page.request.get(`/api/v1/projects/${E2E.projectSlug}/cases?q=${encodeURIComponent(q)}`);
+    const body = await res.json();
+    expect(body.data.length).toBeGreaterThan(0);
+    return body.data[0];
+  };
+
+  // Classic case: columns, step data, params -> datasets, metadata -> custom fields.
+  const signIn = await find("Nested Qase sign in with valid credentials");
+  expect(signIn.automationStatus).toBe("AUTOMATED");
+  expect(signIn.status).toBe("ACTIVE");
+  expect(signIn.type).toBe("ACCEPTANCE");
+  expect(signIn.priority).toBe("HIGH"); // priority "undefined" -> severity major
+  expect(signIn.postconditions).toBe("User session is active");
+  expect(signIn.steps[1].data).toBe("username = demo_user");
+  expect(signIn.steps[0].data).toBeUndefined();
+  expect(signIn.datasets).toHaveLength(2);
+  expect(signIn.custom).toMatchObject({
+    severity: "major",
+    behavior: "positive",
+    layer: "e2e",
+    flaky: true,
+    milestone: "Release 1.0",
+    qase_id: "9001",
+  });
+
+  // Gherkin + draft + muted.
+  const signOut = await find("Nested Qase gherkin sign out");
+  expect(signOut.status).toBe("DRAFT");
+  expect(signOut.automationStatus).toBe("IN_PROGRESS");
+  expect(signOut.muted).toBe(true);
+  expect(signOut.steps[0].gherkin).toContain("When I click Sign Out");
+
+  const reset = await find("Nested Qase reset password with an unknown username");
+  expect(reset.status).toBe("DEPRECATED");
+  expect(reset.type).toBe("OTHER");
+
+  // Step data and postconditions render on the case page.
+  await page.goto(`/projects/${E2E.projectSlug}/cases/${signIn.id}`);
+  await expect(page.locator('[data-testid="step-data"]')).toContainText("username = demo_user");
+  await expect(page.locator('[data-testid="case-postconditions"]')).toContainText("User session is active");
+});
+
+// Re-import with "update existing": a case imported before the Qase ID was
+// stored is matched by suite + title and completed in place — no duplicate —
+// and an identical re-import changes nothing.
+async function importQaseJson(page: Page, doc: unknown, upsert: boolean) {
+  await page.goto(`/projects/${E2E.projectSlug}/import?tab=qase`);
+  if (upsert) await page.check('[data-testid="import-upsert-qase"]');
+  await page.setInputFiles('[data-testid="import-file-qase"]', {
+    name: "qase-upsert.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  await page.click('[data-testid="import-preview-qase"]');
+  await expect(page.locator('[data-testid="import-preview-result-qase"]')).toBeVisible();
+}
+
+test(`TC-${TC}-32c Qase re-import updates existing cases instead of duplicating`, async ({ page }) => {
+  await login(page);
+  const title = "Upsert legacy Qase case";
+  const find = async () => {
+    const res = await page.request.get(
+      `/api/v1/projects/${E2E.projectSlug}/cases?q=${encodeURIComponent(title)}`
+    );
+    return (await res.json()).data as {
+      rev: number;
+      automationStatus: string;
+      postconditions: string | null;
+      tags: string;
+      custom: Record<string, unknown>;
+    }[];
+  };
+
+  // 1. The "old" import: no Qase id, no automation/postconditions.
+  await importQaseJson(
+    page,
+    { cases: [{ title, tags: ["legacy"], steps: [{ action: "Open the app", expected_result: "App opens" }] }] },
+    false
+  );
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText("1 test cases imported");
+  const [before] = await find();
+  expect(before.automationStatus).toBe("NOT_AUTOMATED");
+
+  // 2. Re-import the full export in update mode.
+  const full = {
+    cases: [
+      {
+        id: 9100,
+        title,
+        postconditions: "Session cleaned up",
+        automation: "automated",
+        tags: ["Katalon"],
+        steps: [{ action: "Open the app", expected_result: "App opens", data: "url = /home" }],
+      },
+    ],
+  };
+  await importQaseJson(page, full, true);
+  await expect(page.locator('[data-testid="import-upsert-summary-qase"]')).toContainText("0 new · 1 to update");
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText("1 updated");
+
+  const after = await find();
+  expect(after).toHaveLength(1); // updated in place, not duplicated
+  expect(after[0].automationStatus).toBe("AUTOMATED");
+  expect(after[0].postconditions).toBe("Session cleaned up");
+  expect(after[0].custom.qase_id).toBe("9100");
+  expect(after[0].tags.split(",").sort()).toEqual(["Katalon", "legacy"]); // merged, not replaced
+  expect(after[0].rev).toBe(before.rev + 1);
+
+  // 3. The same file again: matched by Qase ID, nothing to change.
+  await importQaseJson(page, full, true);
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText("0 updated, 1 unchanged");
+  const again = await find();
+  expect(again).toHaveLength(1);
+  expect(again[0].rev).toBe(after[0].rev);
+});
+
+// Qase exports often repeat a title inside one suite (copied cases, or sibling
+// suites with the same name). The earlier import created them in file order,
+// so a re-import pairs them up in order instead of skipping them as ambiguous.
+test(`TC-${TC}-32d Qase re-import pairs same-title cases in one suite in order`, async ({ page }) => {
+  await login(page);
+  const title = "Upsert twin Qase case";
+  const twins = (withIds: boolean) => ({
+    suites: [
+      { id: 1, title: "Twin suite", cases: [{ ...(withIds ? { id: 9201 } : {}), title, automation: "is-not-automated" }] },
+      { id: 2, title: "Twin suite", cases: [{ ...(withIds ? { id: 9202 } : {}), title, automation: "automated" }] },
+    ],
+    cases: [],
+  });
+  const find = async () => {
+    const res = await page.request.get(
+      `/api/v1/projects/${E2E.projectSlug}/cases?q=${encodeURIComponent(title)}`
+    );
+    return ((await res.json()).data as { seq: number; automationStatus: string; custom: Record<string, unknown> }[])
+      .sort((a, b) => a.seq - b.seq);
+  };
+
+  await importQaseJson(page, twins(false), false);
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText("2 test cases imported");
+
+  await importQaseJson(page, twins(true), true);
+  await expect(page.locator('[data-testid="import-upsert-summary-qase"]')).toContainText("0 new · 2 to update · 0 skipped");
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText("2 updated");
+
+  const after = await find();
+  expect(after).toHaveLength(2);
+  expect(after.map((c) => c.custom.qase_id)).toEqual(["9201", "9202"]); // file order <-> seq
+  expect(after[1].automationStatus).toBe("AUTOMATED");
+});
+
 test(`TC-${TC}-33 TestLink import: nested testsuite tree, importance mapping`, async ({
   page,
 }) => {

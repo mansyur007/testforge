@@ -25,6 +25,7 @@ import {
 type ExecutorStep = {
   action: string;
   expected: string;
+  data?: string;
   fromShared?: { id: string; title: string };
 };
 import {
@@ -64,6 +65,7 @@ type ResultItem = {
   datasetName: string | null; // F-13: which parameter row this result executes
   muted: boolean; // F-21: case is quarantined — excluded from pass-rate math
   preconditions: string;
+  postconditions: string;
   expectedResult: string;
   steps: ExecutorStep[];
   attachments: AttachmentItem[];
@@ -768,6 +770,15 @@ export function RunExecutor({
                       </span>
                     )}
                     <Markdown className="text-base md:text-sm">{s.action}</Markdown>
+                    {s.data && (
+                      <div
+                        className="my-1 whitespace-pre-wrap rounded bg-surface-muted px-2 py-1 font-mono text-xs text-content-muted"
+                        data-testid="run-step-data"
+                      >
+                        <span className="font-sans font-medium text-content-subtle">Data: </span>
+                        {s.data}
+                      </div>
+                    )}
                     {s.expected && (
                       <div className="flex gap-1 text-xs text-content-muted">
                         <span>↳</span>
@@ -782,6 +793,12 @@ export function RunExecutor({
               <div className="mt-4 rounded-lg bg-success-soft p-3 text-sm">
                 <span className="font-medium text-success-soft-fg">Expected:</span>
                 <Markdown className="text-success-soft-fg">{active.expectedResult}</Markdown>
+              </div>
+            )}
+            {active.postconditions && (
+              <div className="mt-3 rounded-lg bg-surface-muted p-3 text-sm" data-testid="run-postconditions">
+                <span className="font-medium text-content">Postconditions:</span>
+                <Markdown className="text-content-muted">{active.postconditions}</Markdown>
               </div>
             )}
             {view(active).assigneeName && (

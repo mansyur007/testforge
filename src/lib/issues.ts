@@ -64,7 +64,11 @@ export async function draftIssueFromResult(resultId: string): Promise<IssueDraft
     lines.push("_No steps recorded on this test case._");
   } else {
     steps.forEach((s, i) => {
-      lines.push(`${i + 1}. ${s.action}${s.expected ? ` — _expected:_ ${s.expected}` : ""}`);
+      lines.push(
+        `${i + 1}. ${s.action}${s.data ? ` (_data:_ ${s.data})` : ""}${
+          s.expected ? ` — _expected:_ ${s.expected}` : ""
+        }`
+      );
     });
   }
   lines.push("");

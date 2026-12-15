@@ -58,6 +58,7 @@ export default async function EditCasePage({
           title: testCase.title,
           description: testCase.description ?? "",
           preconditions: testCase.preconditions ?? "",
+          postconditions: testCase.postconditions ?? "",
           expectedResult: testCase.expectedResult ?? "",
           priority: testCase.priority,
           type: testCase.type,

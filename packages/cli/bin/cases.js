@@ -22,6 +22,7 @@ const FIELD_ORDER = [
   "preconditions",
   "steps",
   "expected",
+  "postconditions",
 ];
 
 function fail(msg) {
@@ -93,6 +94,7 @@ function emitCase(c) {
       for (const s of v ?? []) {
         if (s.shared) lines.push(`  # shared: ${s.shared}`);
         lines.push(`  - action: ${scalar(s.action ?? "", 4)}`);
+        if (s.data) lines.push(`    data: ${scalar(s.data, 4)}`);
         if (s.expected) lines.push(`    expected: ${scalar(s.expected, 4)}`);
       }
       continue;
@@ -187,9 +189,11 @@ function parseLocal(content, file) {
       ? doc.steps.map((s) => ({
           action: String(s?.action ?? ""),
           expected: String(s?.expected ?? ""),
+          ...(s?.data != null && String(s.data).trim() ? { data: String(s.data) } : {}),
         }))
       : [],
     expected: doc.expected ? String(doc.expected) : "",
+    postconditions: doc.postconditions ? String(doc.postconditions) : "",
   };
 }
 
@@ -217,6 +221,7 @@ async function fetchServer(cfg) {
       const steps = (c.stepsExpanded ?? c.steps ?? []).map((s) => ({
         action: String(s.action ?? ""),
         expected: String(s.expected ?? ""),
+        ...(s.data ? { data: String(s.data) } : {}),
         ...(s.fromShared ? { shared: s.fromShared.title } : {}),
       }));
       cases.set(c.displayId, {
@@ -231,6 +236,7 @@ async function fetchServer(cfg) {
         preconditions: c.preconditions ?? "",
         steps,
         expected: c.expectedResult ?? "",
+        postconditions: c.postconditions ?? "",
       });
     }
     cursor = page.nextCursor;
@@ -241,14 +247,20 @@ async function fetchServer(cfg) {
 /** Which canonical fields differ (steps compared index-wise, like CaseHistory). */
 function diffFields(a, b) {
   const out = [];
-  for (const key of ["title", "suite", "priority", "type", "preconditions", "expected"])
+  for (const key of ["title", "suite", "priority", "type", "preconditions", "expected", "postconditions"])
     if (String(a[key] ?? "") !== String(b[key] ?? "")) out.push(key);
   if (a.tags.join(",") !== b.tags.join(",")) out.push("tags");
   const n = Math.max(a.steps.length, b.steps.length);
   for (let i = 0; i < n; i++) {
     const sa = a.steps[i];
     const sb = b.steps[i];
-    if (!sa || !sb || sa.action !== sb.action || sa.expected !== sb.expected) {
+    if (
+      !sa ||
+      !sb ||
+      sa.action !== sb.action ||
+      sa.expected !== sb.expected ||
+      (sa.data ?? "") !== (sb.data ?? "")
+    ) {
       out.push(`steps[${i + 1}]`);
       break;
     }
@@ -473,7 +485,12 @@ function toFields(p) {
     ...(p.type ? { type: p.type } : {}),
     tags: p.tags,
     preconditions: p.preconditions,
-    steps: p.steps.map((s) => ({ action: s.action, expected: s.expected })),
+    postconditions: p.postconditions ?? "",
+    steps: p.steps.map((s) => ({
+      action: s.action,
+      expected: s.expected,
+      ...(s.data ? { data: s.data } : {}),
+    })),
     expected: p.expected,
   };
 }
