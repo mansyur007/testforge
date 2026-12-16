@@ -13,8 +13,10 @@ name: Deploy TestForge to VPS
 # State (SQLite testforge.db) lives in the named volume `testforge_data`, NOT in
 # the source tree — so rsync --delete is safe as long as the box's .env is kept.
 on:
-  schedule:
-    - cron: '0 20 * * *' # 03:00 WIB (UTC+7)
+  # Nightly schedule disabled — deploy manually via workflow_dispatch.
+  # To re-enable, uncomment:
+  # schedule:
+  #   - cron: '0 20 * * *' # 03:00 WIB (UTC+7)
   workflow_dispatch:
 
 concurrency:
