@@ -30,6 +30,27 @@ the upload script. Specs read the token from `E2E.apiKey` directly.
 
 JUnit output is written to `e2e-results/junit.xml`.
 
+## Qase export parity check (local, opt-in)
+
+[qase-parity.spec.ts](qase-parity.spec.ts) imports a real Qase JSON export into a
+fresh project through the UI, then opens every suite folder and every case (edit
+form + detail page) and compares it with the raw export: suite path, title,
+description, pre/postconditions, every step (action, data, expected), priority,
+type, status, automation, tags, muted, params and the Qase metadata fields.
+Expected values come from the JSON directly, not from the importer's parser.
+It then re-imports the same file with "Update cases that already exist" and
+checks again: 0 new, 0 skipped, 0 changed, the same case ids, the same data.
+
+```bash
+QASE_PARITY_JSON="$HOME/Downloads/<export>.json" npx playwright test e2e/qase-parity.spec.ts
+```
+
+It is skipped when `QASE_PARITY_JSON` is unset (CI never runs it — real exports
+hold customer data, so keep them out of git). Every difference is written to
+`e2e-results/qase-parity/report.md` (+ `report.json`); the test fails if there is
+any. `QASE_PARITY_CONCURRENCY` (default 4) sets how many tabs read cases at once.
+The imported project (`qase-parity-…`) is kept for inspection.
+
 ## Upload results to TestForge
 
 The dev server must be running (`npm run dev` in another terminal, or rely on the
