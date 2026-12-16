@@ -254,6 +254,45 @@ test(`TC-${TC}-32d Qase re-import pairs same-title cases in one suite in order`,
   expect(after[1].automationStatus).toBe("AUTOMATED");
 });
 
+// Qase suites nest deeper than two levels. The case form's suite select used
+// to list only two, so a case in a deeper suite opened with "(no suite)" and a
+// save silently moved it out of its suite.
+test(`TC-${TC}-32f Case form lists suites at every depth; saving keeps a deep case in its suite`, async ({ page }) => {
+  await login(page);
+  const title = "Deep suite Qase case";
+  const doc = {
+    suites: [
+      {
+        id: 1,
+        title: "Deep L1",
+        suites: [
+          { id: 2, title: "Deep L2", suites: [{ id: 3, title: "Deep L3", suites: [{ id: 4, title: "Deep L4", cases: [{ title }] }] }] },
+        ],
+      },
+    ],
+    cases: [],
+  };
+  await importQaseJson(page, doc, false);
+  await page.click('[data-testid="import-commit-qase"]');
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText("1 test cases imported");
+
+  const res = await page.request.get(`/api/v1/projects/${E2E.projectSlug}/cases?q=${encodeURIComponent(title)}`);
+  const caseId = (await res.json()).data[0].id as string;
+
+  await page.goto(`/projects/${E2E.projectSlug}/cases/${caseId}/edit`);
+  const select = page.locator('select[name="suiteId"]');
+  const selected = () => select.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]?.textContent?.replace(/^[— ]+/, "").trim());
+  expect(await selected()).toBe("Deep L4");
+  const labels = await select.locator("option").allInnerTexts();
+  expect(labels.filter((l) => l.includes("Deep L"))).toEqual(["Deep L1", "— Deep L2", "— — Deep L3", "— — — Deep L4"]);
+
+  await page.click('[data-testid="case-form-submit"]');
+  await page.waitForURL(`**/cases/${caseId}`);
+  await expect(page.getByText("Deep L4").first()).toBeVisible();
+  await page.goto(`/projects/${E2E.projectSlug}/cases/${caseId}/edit`);
+  expect(await selected()).toBe("Deep L4");
+});
+
 test(`TC-${TC}-33 TestLink import: nested testsuite tree, importance mapping`, async ({
   page,
 }) => {
