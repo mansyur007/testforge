@@ -13,6 +13,10 @@ const CHUNK_SIZE = 500;
 export type CommitOptions = {
   autoFields?: AutoCustomField[];
   suiteDescriptions?: Record<string, string>;
+  // Every suite in the source, in source order. Created up front so a suite
+  // with no cases (a placeholder in the source tool) still exists, and so
+  // sibling order follows the source rather than the first case that uses it.
+  suitePaths?: string[][];
   // Auto-creating custom field defs is a fields.manage action; without it the
   // importer only fills defs that already exist.
   canManageFields?: boolean;
@@ -123,6 +127,7 @@ export async function commitImport(
     suiteCache.set(key, suite.id);
     return suite.id;
   }
+  for (const p of options.suitePaths ?? []) if (p.length) await resolveSuitePath(p);
   // Updated cases keep their current suite; only new cases need a path.
   for (const c of toCreate) await resolveSuitePath(c.suitePath);
 

@@ -93,6 +93,10 @@ test(`TC-${TC}-32b Qase import: nested UI export keeps every Qase property`, asy
   await expect(page.locator('[data-testid="import-message-qase"]')).toContainText(
     "3 test cases imported"
   );
+  // "Nested Qase Placeholder" has no cases and is still created, like in Qase.
+  await expect(page.locator('[data-testid="import-message-qase"]')).toContainText(
+    "3 suites created"
+  );
 
   const find = async (q: string) => {
     const res = await page.request.get(`/api/v1/projects/${E2E.projectSlug}/cases?q=${encodeURIComponent(q)}`);

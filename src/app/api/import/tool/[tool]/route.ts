@@ -61,8 +61,12 @@ export async function POST(
     return NextResponse.json({ error: "You don't have permission to create or edit test cases" }, { status: 403 });
 
   if (dryRun) {
+    // Every distinct suite path the commit would resolve: each case's path and
+    // its ancestors, plus the source's own suites (empty ones included).
     const suitePaths = new Set(
-      parsed.cases.map((c) => c.suitePath.join(" > ")).filter(Boolean)
+      [...parsed.cases.map((c) => c.suitePath), ...(parsed.suitePaths ?? [])].flatMap((p) =>
+        p.map((_, i) => p.slice(0, i + 1).join(" > "))
+      )
     );
     // Tell the user up front which custom fields the commit would create, or
     // which values it would drop for lack of permission.
@@ -131,6 +135,7 @@ export async function POST(
   const result = await commitImport(project.id, session.userId, parsed.cases, {
     autoFields: parsed.autoFields,
     suiteDescriptions: parsed.suiteDescriptions,
+    suitePaths: parsed.suitePaths,
     canManageFields,
     mode,
     externalIdField: parsed.externalIdField,

@@ -44,6 +44,7 @@ export type ParsedImport = {
   toolWarnings: string[]; // parse-level, not tied to one case (e.g. "3 cases skipped: no title")
   autoFields?: AutoCustomField[];
   suiteDescriptions?: Record<string, string>; // suitePath.join(" > ") -> description, applied to suites the import creates
+  suitePaths?: string[][]; // every suite in the source, in source order — so suites with no cases are created too
   externalIdField?: { key: string; label: string }; // custom field holding ImportedCase.externalId
 };
 
