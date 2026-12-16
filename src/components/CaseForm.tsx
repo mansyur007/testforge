@@ -31,6 +31,32 @@ export type SharedGroupOption = {
   steps: InlineStep[];
 };
 
+// Every suite at any depth, parents before children (DFS), with its depth for
+// indentation. A suite whose parent is missing, or that sits in a cycle, is
+// still listed (as a root) — dropping it would make the select fall back to
+// "(no suite)" and a save would silently move the case out of its suite.
+function suiteOptions(suites: { id: string; name: string; parentId: string | null }[]) {
+  const out: { id: string; name: string; depth: number }[] = [];
+  const seen = new Set<string>();
+  const visit = (parentId: string | null, depth: number) => {
+    for (const s of suites) {
+      if ((s.parentId ?? null) !== parentId || seen.has(s.id)) continue;
+      seen.add(s.id);
+      out.push({ id: s.id, name: s.name, depth });
+      visit(s.id, depth + 1);
+    }
+  };
+  visit(null, 0);
+  // Whatever the walk from the root never reached: orphans and cycles.
+  for (const s of suites)
+    if (!seen.has(s.id)) {
+      seen.add(s.id);
+      out.push({ id: s.id, name: s.name, depth: 0 });
+      visit(s.id, 1);
+    }
+  return out;
+}
+
 const inputCls =
   "w-full rounded-lg border border-hairline-strong px-3 py-2 text-sm focus:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring";
 const labelCls = "mb-1 block text-sm font-medium text-content";
@@ -189,20 +215,12 @@ export function CaseForm({
             <label className={labelCls}>Test Suite</label>
             <select name="suiteId" defaultValue={initial?.suiteId ?? defaultSuiteId ?? ""} className={inputCls}>
               <option value="">(no suite)</option>
-              {suites
-                .filter((s) => !s.parentId)
-                .map((s) => (
-                  <optgroup key={s.id} label={s.name}>
-                    <option value={s.id}>{s.name}</option>
-                    {suites
-                      .filter((c) => c.parentId === s.id)
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          — {c.name}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
+              {suiteOptions(suites).map((o) => (
+                <option key={o.id} value={o.id}>
+                  {"— ".repeat(o.depth)}
+                  {o.name}
+                </option>
+              ))}
             </select>
           </div>
           <div>

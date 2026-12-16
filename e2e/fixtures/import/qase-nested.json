@@ -7,6 +7,14 @@
       "preconditions": "A staging tenant exists",
       "suites": [
         {
+          "id": 98,
+          "title": "Nested Qase Placeholder",
+          "description": null,
+          "preconditions": null,
+          "suites": [],
+          "cases": []
+        },
+        {
           "id": 99,
           "title": "Sign in",
           "description": null,

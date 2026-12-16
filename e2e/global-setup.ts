@@ -122,6 +122,12 @@ async function globalSetup() {
   await db.testRun.deleteMany({ where: { projectId: eProject.id } });
   await db.testCase.deleteMany({ where: { projectId: eProject.id } });
   await db.testSuite.deleteMany({ where: { projectId: eProject.id } });
+  // Custom field defs too: the Qase import specs assert that their auto fields
+  // (Severity, Qase ID, …) get *created*, and custom-fields.spec disables
+  // defs, so a def left from an earlier run — even a disabled one — made the
+  // import match it instead and failed the second local run. Their values
+  // lived on the cases just deleted.
+  await db.customFieldDef.deleteMany({ where: { projectId: eProject.id } });
   await db.project.update({
     where: { id: eProject.id },
     data: { caseCounter: FIXTURE_CASES.length },

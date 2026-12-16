@@ -406,6 +406,7 @@ export function parseQaseJson(json: string): ParsedImport {
     toolWarnings: [],
     autoFields,
     suiteDescriptions,
+    suitePaths: Array.from(suiteById.values()).map((s) => buildSuitePath(s.id, suiteById)),
     externalIdField: { key: F_QASE_ID.key, label: F_QASE_ID.label },
   };
 }

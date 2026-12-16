@@ -58,7 +58,9 @@ export function ToolImporter({
         `/api/import/tool/${tool}?project=${projectSlug}&dryRun=${dryRun}${upsert ? "&mode=upsert" : ""}`,
         { method: "POST", body: await file.text(), headers: { "Content-Type": contentType } }
       );
-      const data = await res.json();
+      // A crashed route answers with an HTML error page, not JSON — say so
+      // instead of leaving the page looking like nothing happened.
+      const data = await res.json().catch(() => ({ error: `Import failed (HTTP ${res.status}).` }));
       if (!res.ok) {
         setMessage(data.error ?? "Failed to process the file.");
         setPreview(null);
@@ -83,6 +85,8 @@ export function ToolImporter({
         );
         router.refresh();
       }
+    } catch {
+      setMessage("Import failed: the server could not be reached.");
     } finally {
       setBusy(false);
     }
